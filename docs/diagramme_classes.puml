@@ -1,0 +1,265 @@
+@startuml
+title Place de marche multi-vendeurs - Diagramme de classes (J1)
+
+skinparam dpi 130
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam ArrowColor #444444
+skinparam ClassBorderColor #555555
+skinparam ClassBackgroundColor #FFFFFF
+skinparam PackageBorderColor #999999
+skinparam PackageFontStyle bold
+skinparam ClassFontSize 12
+skinparam ClassAttributeFontSize 11
+hide empty members
+
+package "A - Comptes" #EEF4FB {
+  class Utilisateur {
+    - id : long
+    - nom : String
+    - email : String
+    - motDePasseHache : String
+    - sel : String
+    - telephone : String
+    - role : Role
+    - dateInscription : LocalDateTime
+    + verifierMotDePasse(mdp : String) : boolean
+  }
+  class Adresse {
+    - id : long
+    - libelle : String
+    - rue : String
+    - ville : String
+    - pays : String
+    - parDefaut : boolean
+  }
+  class Boutique {
+    - id : long
+    - nom : String
+    - description : String
+    - coordonneesReversement : String
+    - statut : StatutBoutique
+    - tauxCommission : BigDecimal
+    + valider() : void
+    + suspendre() : void
+    + reactiver() : void
+  }
+}
+
+package "B - Catalogue" #EFF8EE {
+  class Categorie {
+    - id : long
+    - nom : String
+    - tauxCommission : BigDecimal
+  }
+  class Produit {
+    - id : long
+    - nom : String
+    - description : String
+    - marque : String
+    - attributs : Map<String, String>
+  }
+  class Offre {
+    - id : long
+    - prix : BigDecimal
+    - stockPhysique : int
+    - stockReserve : int
+    - seuilAlerte : int
+    - etat : EtatOffre
+    - active : boolean
+    - version : int
+    + stockDisponible() : int
+    + reserver(qte : int) : void
+    + liberer(qte : int) : void
+    + decrementer(qte : int) : void
+    + activer() : void
+    + desactiver() : void
+  }
+  class MouvementStock {
+    - id : long
+    - type : TypeMouvement
+    - quantite : int
+    - date : LocalDateTime
+    - motif : String
+  }
+}
+
+package "E - Panier et commandes" #FDF6E7 {
+  class Panier {
+    - id : long
+    - dateMiseAJour : LocalDateTime
+    + ajouter(offre : Offre, qte : int) : void
+    + retirer(offre : Offre) : void
+    + total() : BigDecimal
+    + valider() : Commande
+  }
+  class LignePanier {
+    - id : long
+    - quantite : int
+  }
+  class Commande {
+    - id : long
+    - dateCreation : LocalDateTime
+    - statut : StatutCommande
+    + total() : BigDecimal
+    + estExpiree() : boolean
+    + annuler() : void
+    + recalculerStatut() : void
+  }
+  class SousCommande {
+    - id : long
+    - statut : StatutSousCommande
+    + sousTotal() : BigDecimal
+    + changerStatut(nouveau : StatutSousCommande) : void
+  }
+  class LigneCommande {
+    - id : long
+    - quantite : int
+    - prixUnitaire : BigDecimal
+    - tauxCommission : BigDecimal
+    + sousTotal() : BigDecimal
+    + commission() : BigDecimal
+    + netVendeur() : BigDecimal
+  }
+}
+
+package "F - Paiement et commissions" #F6EEF9 {
+  class Paiement {
+    - id : long
+    - idTransaction : String
+    - montant : BigDecimal
+    - statut : StatutPaiement
+    - date : LocalDateTime
+  }
+  class Remboursement {
+    - id : long
+    - montant : BigDecimal
+    - date : LocalDateTime
+  }
+  class ReleveVendeur <<calcule>> {
+    - debut : LocalDate
+    - fin : LocalDate
+    + chiffreAffairesBrut() : BigDecimal
+    + commissions() : BigDecimal
+    + netAReverser() : BigDecimal
+  }
+  interface PasserellePaiement <<systeme externe>> {
+    + payer(montant : BigDecimal) : String
+    + verifierStatut(idTransaction : String) : StatutPaiement
+  }
+  class PasserelleSimulee
+}
+
+package "G - Livraison et avis" #FBEFEF {
+  class Expedition {
+    - id : long
+    - transporteur : String
+    - numeroSuivi : String
+    - dateCreation : LocalDateTime
+  }
+  class EvenementSuivi {
+    - id : long
+    - statut : StatutSuivi
+    - horodatage : LocalDateTime
+  }
+  class Avis {
+    - id : long
+    - note : int
+    - commentaire : String
+    - date : LocalDateTime
+  }
+  interface Transporteur <<systeme externe>> {
+    + evenementsDe(numeroSuivi : String) : List<EvenementSuivi>
+  }
+  class TransporteurSimule
+}
+
+package "Enumerations" #F3F3F3 {
+  enum Role {
+    CLIENT
+    VENDEUR
+    ADMIN
+  }
+  enum StatutBoutique {
+    EN_ATTENTE
+    VALIDEE
+    SUSPENDUE
+  }
+  enum EtatOffre {
+    NEUF
+    OCCASION
+  }
+  enum TypeMouvement {
+    ENTREE
+    SORTIE
+    RESERVATION
+    LIBERATION
+    AJUSTEMENT
+  }
+  enum StatutCommande {
+    EN_ATTENTE_PAIEMENT
+    PAYEE
+    EXPIREE
+    ANNULEE
+    LIVREE
+  }
+  enum StatutSousCommande {
+    EN_ATTENTE
+    PAYEE
+    EN_PREPARATION
+    EXPEDIEE
+    LIVREE
+    ANNULEE
+  }
+  enum StatutPaiement {
+    EN_ATTENTE
+    REUSSI
+    ECHEC
+    REMBOURSE
+  }
+  enum StatutSuivi {
+    PREPAREE
+    EXPEDIEE
+    EN_TRANSIT
+    LIVREE
+    ECHEC
+  }
+}
+
+' ---------- Module A
+Utilisateur "1" o-- "0..*" Adresse
+Utilisateur "1" -- "0..*" Boutique : ouvre >
+
+' ---------- Module B
+Categorie "0..1 parent" <-- "0..* enfants" Categorie
+Categorie "1" o-- "0..*" Produit : contient
+Boutique "1" o-- "0..*" Offre : publie
+Produit "1" -- "0..*" Offre : est vendu via
+Offre "1" *-- "0..*" MouvementStock : historique
+
+' ---------- Module E
+Utilisateur "1" -- "0..1" Panier
+Panier "1" *-- "0..*" LignePanier
+LignePanier "0..*" --> "1" Offre
+Utilisateur "1" -- "0..*" Commande : passe
+Commande "0..*" --> "1" Adresse : livree a
+Commande "1" *-- "1..*" SousCommande
+SousCommande "0..*" --> "1" Boutique
+SousCommande "1" *-- "1..*" LigneCommande
+LigneCommande "0..*" --> "1" Offre : prix fige
+
+' ---------- Module F
+Commande "1" -- "0..*" Paiement
+Paiement "1" -- "0..1" Remboursement
+ReleveVendeur ..> Boutique
+ReleveVendeur ..> SousCommande
+PasserellePaiement <|.. PasserelleSimulee
+
+' ---------- Module G
+SousCommande "1" -- "0..1" Expedition
+Expedition "1" *-- "0..*" EvenementSuivi
+LigneCommande "1" -- "0..1" Avis : apres livraison
+Transporteur <|.. TransporteurSimule
+
+@enduml
