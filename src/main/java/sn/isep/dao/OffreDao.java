@@ -105,6 +105,38 @@ public class OffreDao {
         }
     }
 
+    /** Lecture dans une transaction deja ouverte (utilisee par les services). */
+    public Optional<Offre> trouverParId(Connection cn, long id) throws SQLException {
+        String sql = "SELECT " + COLONNES + " FROM offre WHERE id = ?";
+        try (PreparedStatement ps = cn.prepareStatement(sql)) {
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(convertir(rs)) : Optional.empty();
+            }
+        }
+    }
+
+    /** Ecrit les stocks dans une transaction deja ouverte, avec verrou optimiste (RG-07) et RG-03. */
+    public void mettreAJourStock(Connection cn, Offre o) throws SQLException {
+        String sql = "UPDATE offre SET stock_physique = ?, stock_reserve = ?, version = version + 1 "
+                + "WHERE id = ? AND version = ?";
+        try (PreparedStatement ps = cn.prepareStatement(sql)) {
+            ps.setInt(1, o.getStockPhysique());
+            ps.setInt(2, o.getStockReserve());
+            ps.setLong(3, o.getId());
+            ps.setInt(4, o.getVersion());
+            if (ps.executeUpdate() == 0) {
+                throw new RegleMetierException(
+                        "RG-07 : l'offre a ete modifiee entre-temps, recommencez l'operation.");
+            }
+            o.setVersion(o.getVersion() + 1);
+        } catch (SQLException e) {
+            if (e.getErrorCode() == 3819) {
+                throw new RegleMetierException("RG-03 : le stock disponible ne peut pas devenir negatif.");
+            }
+            throw e;
+        }
+    }
     private Offre convertir(ResultSet rs) throws SQLException {
         Offre o = new Offre();
         o.setId(rs.getLong("id"));
