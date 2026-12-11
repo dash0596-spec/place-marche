@@ -76,6 +76,26 @@ public class BoutiqueDao {
         }
     }
 
+    /** Lecture dans une transaction deja ouverte (utilisee par les services). */
+    public Optional<Boutique> trouverParId(Connection cn, long id) throws SQLException {
+        String sql = "SELECT " + COLONNES + " FROM boutique WHERE id = ?";
+        try (PreparedStatement ps = cn.prepareStatement(sql)) {
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(convertir(rs)) : Optional.empty();
+            }
+        }
+    }
+
+    /** Change le statut dans une transaction deja ouverte. */
+    public boolean changerStatut(Connection cn, long id, StatutBoutique statut) throws SQLException {
+        String sql = "UPDATE boutique SET statut = ? WHERE id = ?";
+        try (PreparedStatement ps = cn.prepareStatement(sql)) {
+            ps.setString(1, statut.name());
+            ps.setLong(2, id);
+            return ps.executeUpdate() == 1;
+        }
+    }
     private Boutique convertir(ResultSet rs) throws SQLException {
         Boutique b = new Boutique();
         b.setId(rs.getLong("id"));
