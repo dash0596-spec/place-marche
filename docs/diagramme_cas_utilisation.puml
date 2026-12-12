@@ -1,0 +1,66 @@
+@startuml
+title Place de marché multi-vendeurs - Diagramme de cas d'utilisation (J1)
+left to right direction
+skinparam dpi 110
+skinparam linetype polyline
+skinparam shadowing false
+skinparam ArrowColor #444444
+skinparam usecaseBorderColor #555555
+skinparam usecaseBackgroundColor #FFFFFF
+skinparam actorBorderColor #555555
+skinparam rectangleBackgroundColor #F8FAFC
+skinparam rectangleBorderColor #999999
+skinparam nodesep 25
+skinparam ranksep 35
+
+actor Visiteur
+actor Client
+actor "Passerelle de paiement\n<<système externe>>" as Passerelle
+actor Vendeur
+actor "Administrateur" as Admin
+actor "Transporteur\n<<système externe>>" as Transporteur
+
+rectangle "Système Place de marché" {
+  usecase "Rechercher des produits" as UC01
+  usecase "Consulter un produit" as UC02
+  usecase "S'inscrire / se connecter" as UC03
+  usecase "Gérer son panier" as UC04
+  usecase "Passer une commande" as UC05
+  usecase "Payer la commande" as UC06
+  usecase "Suivre ses colis" as UC07
+  usecase "Annuler une commande" as UC08
+  usecase "Donner un avis" as UC09
+  usecase "Ouvrir une boutique" as UC10
+  usecase "Gérer offres et stocks" as UC11
+  usecase "Traiter ses sous-commandes" as UC12
+  usecase "Créer une expédition" as UC13
+  usecase "Consulter son relevé" as UC14
+  usecase "Modérer les boutiques" as UC15
+  usecase "Gérer les catégories" as UC16
+  usecase "Paramétrer les commissions" as UC17
+  usecase "Mettre à jour le suivi" as UC18
+}
+
+Visiteur --> UC01
+Visiteur --> UC02
+Visiteur --> UC03
+Client -up-|> Visiteur
+Client --> UC04
+Client --> UC05
+Client --> UC07
+Client --> UC08
+Client --> UC09
+UC05 ..> UC06 : <<include>>
+UC06 -- Passerelle
+
+UC10 <-- Vendeur
+UC11 <-- Vendeur
+UC12 <-- Vendeur
+UC13 <-- Vendeur
+UC14 <-- Vendeur
+UC15 <-- Admin
+UC16 <-- Admin
+UC17 <-- Admin
+UC18 -- Transporteur
+
+@enduml
