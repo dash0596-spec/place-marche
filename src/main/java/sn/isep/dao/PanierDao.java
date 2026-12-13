@@ -103,6 +103,14 @@ public class PanierDao {
             toucher(cn, panierId);
         }
     }
+    /** Vide le panier dans une transaction deja ouverte. */
+    public void vider(Connection cn, long panierId) throws SQLException {
+        String sql = "DELETE FROM ligne_panier WHERE panier_id = ?";
+        try (PreparedStatement ps = cn.prepareStatement(sql)) {
+            ps.setLong(1, panierId);
+            ps.executeUpdate();
+        }
+    }
 
     private List<LignePanier> listerLignes(Connection cn, long panierId) throws SQLException {
         String sql = "SELECT id, panier_id, offre_id, quantite FROM ligne_panier WHERE panier_id = ?";
