@@ -1,7 +1,9 @@
 # Place de marché multi-vendeurs
 
 Projet en binôme 2026-2027 : place de marché multi-vendeurs avec paiement en ligne (mode test).
-Java 17 (JDK), Swing ou JavaFX, JDBC, MySQL 8, Maven.
+Java 17 (JDK), JDBC, MySQL 8, Maven, JUnit 5.
+
+Rapport complet : [`docs/Rapport_J5_place_de_marche.pdf`](docs/Rapport_J5_place_de_marche.pdf).
 
 ## Équipe
 
@@ -12,34 +14,40 @@ Java 17 (JDK), Swing ou JavaFX, JDBC, MySQL 8, Maven.
 
 Enseignant responsable : Abdoulaye Mbaye, Département Informatique, ISEP Amadou Trawaré, Diamniadio.
 
-## Répartition du travail (prévue)
+## Répartition du travail
 
-| Étudiante | Parties prises en charge |
+| Étudiante | Parties réalisées |
 |---|---|
-| Adama Faye | Côté vendeur : comptes et boutiques, catalogue (catégories, produits, offres), stocks, expéditions, relevé vendeur |
-| Seynabou Seck | Côté client : panier, commandes et sous-commandes, paiement, remboursement, avis |
-| Ensemble | Conception (UML, schéma MySQL), recherche à facettes, interface graphique, impression, performance, rapport |
+| Adama Faye | Conception (diagrammes, schéma MySQL), comptes, boutiques, catalogue (catégories, produits, offres), stock, sous-commandes, relevé vendeur, passage de commande, paiement simulé, transporteur simulé et suivi de livraison, tests JUnit, mesures de performance, démonstration, rapport |
+| Seynabou Seck | Côté client : panier (`Panier`, `LignePanier`, `PanierDao`, `PanierService`), statuts de commande et de paiement, création de commande côté client (`Commande`, `CommandeDao`, `CommandeService`) |
+
+Non réalisés : interface graphique (Swing ou JavaFX), recherche à facettes en tant que fonctionnalité (la requête est mesurée au jalon J4), remboursement, avis, impression.
 
 ## Avancement des jalons
 
 | Jalon | Contenu | État |
 |---|---|---|
-| J1 | Conception : diagramme de classes, modèle MySQL, projet Maven | terminé (tag `J1`) |
-| J2 | Cœur métier (comptes, catalogue, stocks, panier, commandes) | en cours (tag `J2` posé sur l'état actuel ; commande et paiement à finir) |
-| J3 | Intégrations (recherche, paiement test, commissions, livraison, impression) | à faire |
-| J4 | Campagne de charge avant et après optimisation | à faire |
-| J5 | Rapport et soutenance | à faire |
+| J1 | Conception : diagrammes, modèle MySQL, projet Maven | terminé (tag `J1`) |
+| J2 | Cœur métier : comptes, boutiques, catalogue, stock, sous-commandes, relevé, panier | terminé (tag `J2`) |
+| J3 | Intégrations : passage de commande, paiement et transporteur simulés, suivi de livraison, commissions | terminé (tag `J3`) |
+| J4 | Performance : mesures avant et après index | terminé (tag `J4`) |
+| J5 | Rapport | terminé (tag `J5`) |
+
+Le panier n'est pas encore relié au passage de commande, et deux services de création de commande coexistent (`PassageCommandeService` et `CommandeService`) : voir le rapport, section « Limites connues ».
 
 ## Contenu du dépôt
 
 | Dossier ou fichier | Rôle |
 |---|---|
 | `pom.xml` | Dépendances, compilation, tests, packaging |
-| `src/main/java/sn/isep/` | Code, en packages `modele`, `dao`, `service`, `ui`, `util` |
-| `sql/schema.sql` | Création de la base `place_marche` (18 tables) |
-| `src/test/java/sn/isep/` | Tests JUnit 5 (33 tests, sur la vraie base MySQL) |
+| `src/main/java/sn/isep/` | Code, en packages `modele`, `dao`, `service`, `util` |
+| `src/main/java/sn/isep/util/Demo.java` | Démonstration en ligne de commande du parcours complet d'une commande |
+| `src/main/java/sn/isep/util/BenchPerformance.java` | Outil de mesure de performance (jalon J4) |
+| `src/test/java/sn/isep/` | Tests JUnit 5 (52 tests, sur la vraie base MySQL) |
+| `sql/schema.sql` | Création de la base `place_marche` (18 tables, sans index d'optimisation) |
+| `sql/index.sql`, `sql/index_drop.sql` | Index d'optimisation du jalon J4, et leur retrait |
 | `src/main/resources/config.properties.example` | Modèle de configuration de la base (sans mot de passe) |
-| `docs/` | Diagrammes de cas d'utilisation et de classes (images PNG et sources PlantUML) |
+| `docs/` | Rapport (PDF), diagrammes (PNG et sources PlantUML), mesures de performance (`performance_avant.md`, `performance_apres.md`) |
 
 ## Prérequis
 
@@ -55,8 +63,6 @@ Le script est rejouable : il supprime puis recrée les tables.
 ```
 mysql -u root -p -e "source sql/schema.sql"
 ```
-
-Le script `data.sql` (jeu de données) sera ajouté plus tard.
 
 ## Configuration
 
@@ -77,30 +83,56 @@ mvn test
 mvn package
 ```
 
-Les tests s'exécutent sur la base `place_marche` (créée avec `sql/schema.sql`) : chacun crée ses propres données temporaires puis les supprime, sans toucher aux autres données.
+Les 52 tests s'exécutent sur la base `place_marche` (créée avec `sql/schema.sql`) : chacun crée ses propres données temporaires puis les supprime, sans toucher aux autres données.
 
-Le lancement de l'application (`mvn exec:java` ou `mvn javafx:run`) sera ajouté avec l'interface graphique.
+## Démonstration
+
+La classe `Demo` déroule en 10 étapes le parcours d'une commande : stock réservé, commande trop grande refusée, paiement refusé puis accepté, même paiement rejoué sans double débit, préparation, expédition, suivi de livraison, relevé du vendeur et transition interdite.
+
+```
+mvn -q org.codehaus.mojo:exec-maven-plugin:3.1.0:java "-Dexec.mainClass=sn.isep.util.Demo"
+```
+
+La démonstration crée ses propres données à chaque lancement et les laisse dans la base. Il n'y a pas de comptes de test fixes ni de fichier `data.sql`.
 
 ## Règles métier vérifiées par les tests
 
 | Règle | Contenu | Test |
 |---|---|---|
 | RG-02 | Une seule offre par boutique, produit et état | `OffreDaoTest` |
-| RG-03 | Une sortie ou réservation de stock ne dépasse jamais le stock disponible | `StockServiceTest` |
+| RG-03 | Une sortie ou réservation de stock ne dépasse jamais le stock disponible | `StockServiceTest`, `PassageCommandeServiceTest` |
 | RG-07 | Verrou optimiste sur l'offre : une modification concurrente est refusée | `OffreDaoTest` |
-| RG-08 | Commission figée sur chaque ligne de commande ; relevé vendeur (brut, commission, net) | `ReleveServiceTest` |
+| RG-08 | Commission : taux de la boutique, sinon de la catégorie, sinon 10 %, figé sur chaque ligne de commande ; relevé vendeur (brut, commission, net) | `PassageCommandeServiceTest`, `ReleveServiceTest` |
+| RG-10 | Un même identifiant de transaction ne débite jamais deux fois | `PaiementCommandeServiceTest` |
 | RG-15 | Mot de passe stocké uniquement sous forme de hachage PBKDF2 | `CompteServiceTest`, `MotDePasseTest` |
 | EF-01 | E-mail unique à l'inscription | `CompteServiceTest` |
 
-## Partie vendeur : ce qui est disponible
+## Fonctionnalités disponibles
 
 - Comptes : inscription et connexion (`CompteService`).
 - Boutiques : ouverture, validation (le propriétaire devient vendeur), suspension (`BoutiqueService`).
-- Catalogue : catégories, produits avec attributs, offres (`CategorieDao`, `ProduitDao`, `OffreDao`).
+- Catalogue : catégories, produits, offres (`CategorieDao`, `ProduitDao`, `OffreDao`).
 - Stock : entrée, sortie, réservation, libération, ajustement, avec journal des mouvements (`StockService`).
+- Commande : passage de commande en une transaction, avec réservation du stock et une sous-commande par boutique (`PassageCommandeService`).
+- Paiement : derrière l'interface `PasserellePaiement`, avec une passerelle simulée (`PaiementCommandeService`).
+- Livraison : derrière l'interface `Transporteur`, avec un transporteur simulé et un suivi par étapes (`SuiviLivraisonService`).
 - Sous-commandes : préparation puis expédition (`SousCommandeService`).
 - Relevé vendeur : montants acquis (livrés) et en cours (`ReleveService`).
 
-## Comptes de test
+## Performance (jalon J4)
 
-Aucun compte fixe pour l'instant : le script `data.sql` (jeu de données) sera ajouté avant la soutenance. Les tests créent et suppriment leurs propres comptes.
+Quatre index rendent quatre des cinq requêtes mesurées de 6 à 26 fois plus rapides ; la requête à facettes ne progresse pas. Le détail est dans `docs/performance_avant.md`, `docs/performance_apres.md` et le rapport.
+
+Pour refaire la campagne (depuis la racine du projet, MySQL démarré), remplacer `<mode>` dans la commande ci-dessous :
+
+```
+mvn -q org.codehaus.mojo:exec-maven-plugin:3.1.0:java "-Dexec.mainClass=sn.isep.util.BenchPerformance" "-Dexec.args=<mode>"
+```
+
+| Mode | Effet |
+|---|---|
+| `generer` | Crée le jeu de test (50 000 produits, 100 000 offres, 60 000 commandes, 100 000 mouvements), préfixé `PERF` |
+| `mesurer avant` ou `mesurer apres` | Mesure 5 requêtes et écrit `docs/performance_<étiquette>.md` |
+| `indexer` | Exécute `sql/index.sql` |
+| `desindexer` | Exécute `sql/index_drop.sql` |
+| `nettoyer` | Supprime le jeu de test `PERF` |
