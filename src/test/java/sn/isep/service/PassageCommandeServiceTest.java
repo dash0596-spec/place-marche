@@ -15,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import sn.isep.Fixture;
+import sn.isep.dao.PanierDao;
 import sn.isep.modele.ArticleDemande;
 import sn.isep.util.Connexion;
 import sn.isep.util.RegleMetierException;
@@ -43,6 +44,8 @@ class PassageCommandeServiceTest {
 
     @AfterEach
     void nettoyer() throws Exception {
+        Fixture.executer("DELETE FROM ligne_panier WHERE panier_id IN (SELECT id FROM panier WHERE utilisateur_id = " + clientId + ")");
+        Fixture.executer("DELETE FROM panier WHERE utilisateur_id = " + clientId);
         Fixture.executer("DELETE FROM commande WHERE client_id = " + clientId);
         Fixture.executer("DELETE FROM adresse WHERE id = " + adresseId);
         a.supprimer();
@@ -135,5 +138,40 @@ class PassageCommandeServiceTest {
         assertThrows(RegleMetierException.class, () -> service.passer(clientId, adresseId, List.of()));
         assertThrows(RegleMetierException.class,
                 () -> service.passer(clientId, -1, List.of(new ArticleDemande(a.offreId, 1))));
+    }
+
+    @Test
+    void depuisLePanierLaCommandeEstCreeEtLePanierVide() throws Exception {
+        PanierDao paniers = new PanierDao();
+        long panierId = paniers.creer(clientId).getId();
+        paniers.ajouterLigne(panierId, a.offreId, 2);
+        paniers.ajouterLigne(panierId, b.offreId, 1);
+
+        long id = new CommandeService().passerCommande(clientId, adresseId).getId();
+
+        assertEquals(2, compter("SELECT COUNT(*) FROM sous_commande WHERE commande_id = " + id));
+        assertEquals(2, reserve(a));
+        assertEquals(1, reserve(b));
+        assertEquals(0, compter("SELECT COUNT(*) FROM ligne_panier WHERE panier_id = " + panierId));
+    }
+
+    @Test
+    void depuisLePanierUnEchecGardeLePanierEtNeReserveRien() throws Exception {
+        PanierDao paniers = new PanierDao();
+        long panierId = paniers.creer(clientId).getId();
+        paniers.ajouterLigne(panierId, a.offreId, 2);
+        // Le stock baisse apres l'ajout au panier : la commande doit echouer en entier.
+        Fixture.executer("UPDATE offre SET stock_physique = 1 WHERE id = " + a.offreId);
+
+        assertThrows(RegleMetierException.class, () -> new CommandeService().passerCommande(clientId, adresseId));
+
+        assertEquals(0, reserve(a));
+        assertEquals(0, compter("SELECT COUNT(*) FROM commande WHERE client_id = " + clientId));
+        assertEquals(1, compter("SELECT COUNT(*) FROM ligne_panier WHERE panier_id = " + panierId));
+    }
+
+    @Test
+    void depuisUnPanierVideLaCommandeEstRefusee() {
+        assertThrows(RegleMetierException.class, () -> new CommandeService().passerCommande(clientId, adresseId));
     }
 }

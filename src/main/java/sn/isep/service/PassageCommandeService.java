@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
+import sn.isep.dao.PanierDao;
 import sn.isep.modele.ArticleDemande;
 import sn.isep.util.Connexion;
 import sn.isep.util.RegleMetierException;
@@ -24,8 +25,16 @@ public class PassageCommandeService {
 
     private static final BigDecimal TAUX_PAR_DEFAUT = new BigDecimal("0.1000");
 
-    /** Cree la commande a partir d'articles (typiquement le contenu du panier). Renvoie l'id de la commande. */
+    /** Cree la commande a partir d'articles. Renvoie l'id de la commande. */
     public long passer(long clientId, long adresseId, List<ArticleDemande> articles) {
+        return passer(clientId, adresseId, articles, null);
+    }
+
+    /**
+     * Comme passer(...), et si panierId n'est pas null, vide ce panier dans la MEME transaction :
+     * la commande est creee et le panier vide ensemble, ou rien du tout.
+     */
+    public long passer(long clientId, long adresseId, List<ArticleDemande> articles, Long panierId) {
         if (articles == null || articles.isEmpty()) {
             throw new RegleMetierException("Le panier est vide.");
         }
@@ -88,6 +97,9 @@ public class PassageCommandeService {
                             }
                         }
                     }
+                }
+                if (panierId != null) {
+                    new PanierDao().vider(cn, panierId);
                 }
                 cn.commit();
                 return commandeId;
